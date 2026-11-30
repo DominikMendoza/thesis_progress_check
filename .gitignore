@@ -6,3 +6,6 @@ env/
 
 # Screenshots
 *.png
+
+# Check state cached between workflow runs
+.state/

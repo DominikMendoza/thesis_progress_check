@@ -1,12 +1,16 @@
-name: Check UPC Status
+name: Check PRONABEC Status
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 13,18,23 * * *"
+    - cron: "0 1,13 * * *"
+
+concurrency:
+  group: pronabec-route-check
 
 jobs:
   run-bot:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -22,17 +26,34 @@ jobs:
           playwright install chromium
           playwright install-deps chromium
 
+      - name: Restore previous check state
+        uses: actions/cache/restore@v6
+        with:
+          path: .state
+          key: pronabec-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pronabec-state-
+
       - name: Execute script
         env:
-          UPC_USER: ${{ secrets.UPC_USER }}
-          UPC_PASS: ${{ secrets.UPC_PASS }}
+          PRONABEC_EXPEDIENTE: ${{ secrets.PRONABEC_EXPEDIENTE }}
+          PRONABEC_PASSWORD: ${{ secrets.PRONABEC_PASSWORD }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python main.py
 
+      - name: Save check state
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: .state
+          key: pronabec-state-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Save Screenshot
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: status-report
-          path: status_tesis_*.png
+          path: |
+            pronabec_route.png
+            pronabec_failure.png
           retention-days: 7
